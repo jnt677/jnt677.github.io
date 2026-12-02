@@ -1,0 +1,2275 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Fund Confirmation — Enterprise Financial Document Workflow</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,400&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- jsPDF untuk Generate PDF A4 secara langsung -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#1e293b',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        },
+                        emerald: {
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f8fafc;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Print Media Query untuk Cetak Dokumen Resmi */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-document, #printable-document * {
+                visibility: visible;
+            }
+            #printable-document {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                margin: 0;
+                padding: 20mm;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+
+        /* Signature Pad Styling */
+        #signature-canvas {
+            touch-action: none; /* Mencegah scroll saat tanda tangan di mobile */
+            cursor: crosshair;
+        }
+
+        /* A4 Paper Ratio Simulation */
+        .a4-paper {
+            background: white;
+            box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
+            border: 1px solid #e2e8f0;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-navy-900 font-sans antialiased selection:bg-emerald-500 selection:text-white min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Brand Logo -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('dashboard')">
+                    <div class="w-9 h-9 rounded-xl bg-navy-900 flex items-center justify-center text-emerald-500 shadow-sm">
+                        <i data-lucide="file-check-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-navy-900 tracking-tight text-base sm:text-lg block leading-none">Digital Fund Confirmation</span>
+                        <span class="text-[11px] font-medium text-slate-500 tracking-wider uppercase">Document Workflow System</span>
+                    </div>
+                </div>
+
+                <!-- Desktop Navigation -->
+                <nav class="hidden md:flex items-center space-x-1">
+                    <button onclick="navigateTo('dashboard')" id="nav-dashboard" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                        Dashboard
+                    </button>
+                    <button onclick="navigateTo('create')" id="nav-create" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                        <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                        Buat Dokumen
+                    </button>
+                    <button onclick="navigateTo('documents')" id="nav-documents" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                        <i data-lucide="folder-open" class="w-4 h-4"></i>
+                        Dokumen
+                    </button>
+                    <button onclick="navigateTo('settings')" id="nav-settings" class="nav-btn px-3.5 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        Pengaturan
+                    </button>
+                </nav>
+
+                <!-- Security / Environment Badge -->
+                <div class="hidden sm:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="text-xs font-medium text-slate-700">Local Vault Mode</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Bottom Navigation -->
+        <div class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-40 px-2 py-1.5 flex justify-around items-center shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+            <button onclick="navigateTo('dashboard')" id="mnav-dashboard" class="mnav-btn flex flex-col items-center p-2 rounded-lg text-xs font-medium w-full">
+                <i data-lucide="layout-dashboard" class="w-5 h-5 mb-1"></i>
+                <span>Dashboard</span>
+            </button>
+            <button onclick="navigateTo('create')" id="mnav-create" class="mnav-btn flex flex-col items-center p-2 rounded-lg text-xs font-medium w-full">
+                <i data-lucide="file-plus-2" class="w-5 h-5 mb-1"></i>
+                <span>Buat</span>
+            </button>
+            <button onclick="navigateTo('documents')" id="mnav-documents" class="mnav-btn flex flex-col items-center p-2 rounded-lg text-xs font-medium w-full">
+                <i data-lucide="folder-open" class="w-5 h-5 mb-1"></i>
+                <span>Dokumen</span>
+            </button>
+            <button onclick="navigateTo('settings')" id="mnav-settings" class="mnav-btn flex flex-col items-center p-2 rounded-lg text-xs font-medium w-full">
+                <i data-lucide="settings" class="w-5 h-5 mb-1"></i>
+                <span>Pengaturan</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-24 md:pb-12">
+        
+        <!-- Notification Toast Container -->
+        <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+        <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+        <section id="view-dashboard" class="view-section space-y-6">
+            <!-- Header -->
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-navy-900 tracking-tight">Ringkasan Dokumen</h1>
+                    <p class="text-sm text-slate-500 mt-1">Pantau status pernyataan kesediaan menerima dana dan riwayat verifikasi elektronik.</p>
+                </div>
+                <button onclick="navigateTo('create')" class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-4 py-2.5 rounded-xl shadow-sm transition-all text-sm">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    Buat Pernyataan Baru
+                </button>
+            </div>
+
+            <!-- Metrics Grid (5 Cards) -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between text-slate-500 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Total Dokumen</span>
+                        <div class="p-1.5 bg-slate-100 rounded-lg text-navy-900"><i data-lucide="files" class="w-4 h-4"></i></div>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold text-navy-900" id="stat-total">0</div>
+                    <p class="text-[11px] text-slate-400 mt-1">Seluruh versi tercatat</p>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between text-amber-600 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Menunggu Tinjauan</span>
+                        <div class="p-1.5 bg-amber-50 rounded-lg"><i data-lucide="eye" class="w-4 h-4"></i></div>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold text-navy-900" id="stat-review">0</div>
+                    <p class="text-[11px] text-slate-400 mt-1">Pending / Under Review</p>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between text-blue-600 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Menunggu TTD</span>
+                        <div class="p-1.5 bg-blue-50 rounded-lg"><i data-lucide="pen-tool" class="w-4 h-4"></i></div>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold text-navy-900" id="stat-pending-sig">0</div>
+                    <p class="text-[11px] text-slate-400 mt-1">Siap ditandatangani</p>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between text-emerald-600 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Ditandatangani</span>
+                        <div class="p-1.5 bg-emerald-50 rounded-lg"><i data-lucide="check-circle-2" class="w-4 h-4"></i></div>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold text-navy-900" id="stat-signed">0</div>
+                    <p class="text-[11px] text-slate-400 mt-1">Status SIGNED aktif</p>
+                </div>
+
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm col-span-2 sm:col-span-1">
+                    <div class="flex items-center justify-between text-navy-900 mb-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider">Dokumen Selesai</span>
+                        <div class="p-1.5 bg-slate-100 rounded-lg"><i data-lucide="award" class="w-4 h-4"></i></div>
+                    </div>
+                    <div class="text-2xl sm:text-3xl font-bold text-navy-900" id="stat-completed">0</div>
+                    <p class="text-[11px] text-slate-400 mt-1">Diterbitkan & Terarsip</p>
+                </div>
+            </div>
+
+            <!-- Workflow Simulation Guide Banner -->
+            <div class="bg-navy-900 text-white rounded-2xl p-5 sm:p-6 shadow-md relative overflow-hidden">
+                <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="space-y-1.5 max-w-2xl">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-medium border border-emerald-500/30">
+                            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Simulasi Alur Konfirmasi Penerimaan Dana
+                        </div>
+                        <h2 class="text-lg font-semibold">Alur Kerja Standar Terverifikasi</h2>
+                        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                            Setiap dokumen melalui tahapan: <span class="text-white font-medium">Buat Dokumen</span> → <span class="text-white font-medium">Peninjauan</span> → <span class="text-white font-medium">Verifikasi Data Rekening</span> → <span class="text-white font-medium">Tanda Tangan Elektronik</span> → <span class="text-white font-medium">Penerbitan PDF</span>.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <button onclick="openDocumentById(documents[0]?.id)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl transition-colors flex items-center gap-2">
+                            <i data-lucide="play" class="w-4 h-4"></i> Buka Dokumen Demo Utama
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Documents Table / List -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <h3 class="font-semibold text-navy-900">Daftar Dokumen Terbaru</h3>
+                    <button onclick="navigateTo('documents')" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 flex items-center gap-1">
+                        Lihat Semua <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-3 px-5">No. Referensi & ID</th>
+                                <th class="py-3 px-4">Pengirim & Penerima</th>
+                                <th class="py-3 px-4">Rincian Alokasi</th>
+                                <th class="py-3 px-4">Total Rencana Dana</th>
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-5 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard-doc-list" class="divide-y divide-slate-100 text-sm">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 2: DOCUMENT CREATION ==================== -->
+        <section id="view-create" class="view-section hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2 text-xs text-slate-500 mb-1">
+                        <button onclick="navigateTo('dashboard')" class="hover:text-navy-900">Dashboard</button>
+                        <span>/</span>
+                        <span class="text-navy-900 font-medium">Buat Dokumen Baru</span>
+                    </div>
+                    <h1 class="text-2xl font-bold text-navy-900 tracking-tight">Formulir Pernyataan Penerimaan Dana</h1>
+                    <p class="text-sm text-slate-500 mt-1">Lengkapi data pengirim, identitas penerima, serta rincian kedua rekening tujuan dengan nama pemilik yang sama.</p>
+                </div>
+                <button type="button" onclick="fillDemoData()" class="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-navy-900 px-3.5 py-2 rounded-xl border border-slate-200 transition-colors">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-600"></i> Isi Data Demonstrasi Standar
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Form Column (7 cols) -->
+                <form id="create-doc-form" onsubmit="handleCreateDocument(event)" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6">
+                    
+                    <!-- Section 1: Metadata & Identitas Utama -->
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-2 pb-2 border-b border-slate-100">
+                            <span class="w-6 h-6 rounded-full bg-navy-900 text-white text-xs font-bold flex items-center justify-center">1</span>
+                            <h2 class="font-semibold text-navy-900 text-sm uppercase tracking-wider">Informasi Umum & Identitas Para Pihak</h2>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Referensi Dokumen *</label>
+                                <input type="text" id="inp-ref" required oninput="updateLivePreview()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="DFC/2026/12/001">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Pembuatan Dokumen *</label>
+                                <input type="date" id="inp-date" required oninput="updateLivePreview()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Institusi / Pengirim Dana *</label>
+                                <input type="text" id="inp-sender" required oninput="updateLivePreview()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="Contoh: Bank Arta Graha Internasional">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap Penerima *</label>
+                                <input type="text" id="inp-recipient" required oninput="syncRecipientName(); updateLivePreview();" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="Nama lengkap sesuai KTP & Rekening">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tujuan Transaksi / Keterangan Dana *</label>
+                            <textarea id="inp-purpose" rows="2" required oninput="updateLivePreview()" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="Jelaskan tujuan alokasi penerimaan dana..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Rekening Pertama (BCA) -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-navy-900 text-white text-xs font-bold flex items-center justify-center">2</span>
+                                <h2 class="font-semibold text-navy-900 text-sm uppercase tracking-wider">Rincian Rekening Pertama (BCA)</h2>
+                            </div>
+                            <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100">Transfer Langsung #1</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Rekening BCA *</label>
+                                <input type="text" id="inp-bca-num" required pattern="[0-9]{8,16}" oninput="this.value = this.value.replace(/[^0-9]/g, ''); updateLivePreview();" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="10 digit nomor rekening">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nominal Transaksi BCA (Rp) *</label>
+                                <input type="number" id="inp-bca-amount" required min="10000" step="1000" oninput="calculateTotal(); updateLivePreview();" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="10000000">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Pemilik Rekening BCA *</label>
+                            <input type="text" id="inp-bca-holder" required oninput="validateAccountHolders(); updateLivePreview();" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="Harus sama dengan Nama Lengkap Penerima">
+                            <p id="err-bca-holder" class="hidden text-xs text-rose-600 mt-1 flex items-center gap-1">
+                                <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Nama pemilik rekening BCA harus identik dengan nama penerima.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Rekening Kedua (BRI) -->
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                            <div class="flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-navy-900 text-white text-xs font-bold flex items-center justify-center">3</span>
+                                <h2 class="font-semibold text-navy-900 text-sm uppercase tracking-wider">Rincian Rekening Kedua (BRI)</h2>
+                            </div>
+                            <span class="text-[11px] font-medium px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">Transfer Langsung #2</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Rekening BRI *</label>
+                                <input type="text" id="inp-bri-num" required pattern="[0-9]{10,18}" oninput="this.value = this.value.replace(/[^0-9]/g, ''); updateLivePreview();" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="15 digit nomor rekening">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nominal Transaksi BRI (Rp) *</label>
+                                <input type="number" id="inp-bri-amount" required min="10000" step="1000" oninput="calculateTotal(); updateLivePreview();" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="10000000">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Pemilik Rekening BRI *</label>
+                            <input type="text" id="inp-bri-holder" required oninput="validateAccountHolders(); updateLivePreview();" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" placeholder="Harus sama dengan Nama Lengkap Penerima">
+                            <p id="err-bri-holder" class="hidden text-xs text-rose-600 mt-1 flex items-center gap-1">
+                                <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i> Nama pemilik rekening BRI harus identik dengan nama penerima.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Auto Calculated Summary Box -->
+                    <div class="bg-slate-50 border border-slate-200/90 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <span class="text-xs font-medium text-slate-500 block">Total Rencana Dana (Otomatis)</span>
+                            <span class="text-[11px] text-slate-400">Penjumlahan dua transaksi langsung dari sumber dana yang sama</span>
+                        </div>
+                        <div class="text-xl sm:text-2xl font-bold font-mono text-emerald-700" id="calc-total-display">
+                            Rp0
+                        </div>
+                    </div>
+
+                    <!-- Validation Notice -->
+                    <div class="bg-amber-50/80 border border-amber-200/80 rounded-xl p-3.5 flex items-start gap-2.5 text-xs text-amber-900">
+                        <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                        <p>Kedua transaksi dicatat sebagai transfer langsung terpisah dari sumber dana yang sama menuju masing-masing rekening penerima. Dokumen ini merupakan pernyataan kesediaan menerima dana dan bukan bukti penyelesaian transfer perbankan.</p>
+                    </div>
+
+                    <!-- Submit Actions -->
+                    <div class="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-2">
+                        <button type="button" onclick="navigateTo('dashboard')" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-medium text-sm hover:bg-slate-50 transition-colors">
+                            Batal
+                        </button>
+                        <button type="submit" id="btn-submit-doc" class="px-6 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-medium text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+                            <span>Simpan & Lanjut ke Peninjauan</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Live Document Preview Column (5 cols) -->
+                <div class="lg:col-span-5 sticky top-24 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Pratinjau Dokumen Langsung
+                        </span>
+                        <span class="text-[11px] text-slate-400 font-mono">Format Surat Resmi</span>
+                    </div>
+                    
+                    <div class="a4-paper rounded-2xl p-5 sm:p-6 text-xs space-y-4 border border-slate-200/90">
+                        <div class="border-b border-slate-200 pb-3 flex justify-between items-start">
+                            <div>
+                                <div class="font-bold text-navy-900 text-sm tracking-tight">SURAT PERNYATAAN KESEDIAAN MENERIMA DANA</div>
+                                <div class="text-[10px] text-slate-500 font-mono mt-0.5" id="prev-ref">No. Ref: -</div>
+                            </div>
+                            <span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-semibold">DRAFT</span>
+                        </div>
+
+                        <div class="space-y-2 text-slate-600 leading-relaxed">
+                            <p>Tanggal: <strong class="text-navy-900" id="prev-date">-</strong></p>
+                            <p>Pihak Pengirim Sumber Dana: <strong class="text-navy-900" id="prev-sender">-</strong></p>
+                            <p>Pihak Penerima Dana: <strong class="text-navy-900" id="prev-recipient">-</strong></p>
+                        </div>
+
+                        <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-2">
+                            <div class="font-semibold text-navy-900 text-[11px] uppercase tracking-wider">Rincian Alokasi Penerimaan</div>
+                            <div class="flex justify-between py-1 border-b border-slate-200/60">
+                                <div>
+                                    <span class="font-semibold text-navy-900">1. Bank BCA</span>
+                                    <span class="block text-[10px] font-mono text-slate-500" id="prev-bca-info">Rek: - | a.n. -</span>
+                                </div>
+                                <span class="font-mono font-semibold text-navy-900" id="prev-bca-amt">Rp0</span>
+                            </div>
+                            <div class="flex justify-between py-1 border-b border-slate-200/60">
+                                <div>
+                                    <span class="font-semibold text-navy-900">2. Bank BRI</span>
+                                    <span class="block text-[10px] font-mono text-slate-500" id="prev-bri-info">Rek: - | a.n. -</span>
+                                </div>
+                                <span class="font-mono font-semibold text-navy-900" id="prev-bri-amt">Rp0</span>
+                            </div>
+                            <div class="flex justify-between pt-1 text-emerald-700 font-bold">
+                                <span>Total Rencana Dana</span>
+                                <span class="font-mono" id="prev-total">Rp0</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="font-semibold text-navy-900 block mb-0.5">Tujuan Transaksi:</span>
+                            <p class="text-slate-600 italic" id="prev-purpose">-</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 3: ALL DOCUMENTS LIST ==================== -->
+        <section id="view-documents" class="view-section hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-bold text-navy-900 tracking-tight">Arsip & Manajemen Dokumen</h1>
+                    <p class="text-sm text-slate-500 mt-1">Kelola seluruh dokumen pernyataan dana, tinjau status, atau buat versi revisi baru.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="filter-status" onchange="renderDocumentsTable()" class="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-navy-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="ALL">Semua Status</option>
+                        <option value="DRAFT">DRAFT</option>
+                        <option value="PENDING REVIEW">PENDING REVIEW</option>
+                        <option value="UNDER REVIEW">UNDER REVIEW</option>
+                        <option value="PENDING SIGNATURE">PENDING SIGNATURE</option>
+                        <option value="SIGNED">SIGNED</option>
+                        <option value="COMPLETED">COMPLETED</option>
+                        <option value="REJECTED">REJECTED</option>
+                        <option value="CANCELLED">CANCELLED</option>
+                    </select>
+                    <button onclick="navigateTo('create')" class="bg-navy-900 hover:bg-navy-800 text-white text-xs font-medium px-4 py-2 rounded-xl transition-colors flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Baru
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                                <th class="py-3.5 px-5">Dokumen & Versi</th>
+                                <th class="py-3.5 px-4">Penerima & Sumber</th>
+                                <th class="py-3.5 px-4">Rekening Tujuan</th>
+                                <th class="py-3.5 px-4">Total Nominal</th>
+                                <th class="py-3.5 px-4">Status</th>
+                                <th class="py-3.5 px-5 text-right">Tindakan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="all-docs-list" class="divide-y divide-slate-100 text-sm">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 4: DOCUMENT WORKSPACE (REVIEW -> SIGN -> COMPLETE) ==================== -->
+        <section id="view-workspace" class="view-section hidden space-y-6">
+            <!-- Top Action & Breadcrumb Bar -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+                <div>
+                    <div class="flex items-center gap-2 text-xs text-slate-500 mb-1">
+                        <button onclick="navigateTo('documents')" class="hover:text-navy-900 flex items-center gap-1">
+                            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Kembali ke Daftar Dokumen
+                        </button>
+                        <span>/</span>
+                        <span class="font-mono text-navy-900" id="ws-breadcrumb-id">DOC-ID</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <h1 class="text-xl sm:text-2xl font-bold text-navy-900 tracking-tight" id="ws-title">Pernyataan Kesediaan Menerima Dana</h1>
+                        <span id="ws-status-badge"></span>
+                        <span id="ws-version-badge" class="text-xs font-mono px-2.5 py-0.5 rounded-md bg-slate-200/70 text-slate-700 font-medium">v1.0</span>
+                    </div>
+                </div>
+
+                <!-- Contextual Top Buttons -->
+                <div class="flex flex-wrap items-center gap-2" id="ws-top-actions">
+                    <!-- Dynamic buttons based on status -->
+                </div>
+            </div>
+
+            <!-- Workflow Progress Stepper -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm no-print">
+                <div class="grid grid-cols-4 gap-2 text-center">
+                    <div id="step-1" class="step-item flex flex-col items-center">
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mb-1 transition-colors">1</div>
+                        <span class="text-[11px] sm:text-xs font-medium">Pembuatan</span>
+                    </div>
+                    <div id="step-2" class="step-item flex flex-col items-center">
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mb-1 transition-colors">2</div>
+                        <span class="text-[11px] sm:text-xs font-medium">Peninjauan</span>
+                    </div>
+                    <div id="step-3" class="step-item flex flex-col items-center">
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mb-1 transition-colors">3</div>
+                        <span class="text-[11px] sm:text-xs font-medium">Tanda Tangan</span>
+                    </div>
+                    <div id="step-4" class="step-item flex flex-col items-center">
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mb-1 transition-colors">4</div>
+                        <span class="text-[11px] sm:text-xs font-medium">Selesai & PDF</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Workspace Split Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                
+                <!-- LEFT / CENTER: Official Document Paper (8 cols) -->
+                <div class="lg:col-span-8 space-y-4">
+                    
+                    <!-- Scroll Reading Instruction Banner (Visible during Review) -->
+                    <div id="review-scroll-banner" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3.5 flex items-center justify-between gap-3 text-xs text-blue-900 no-print">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="book-open-check" class="w-4 h-4 text-blue-600 shrink-0"></i>
+                            <span>Silakan baca keseluruhan isi dokumen surat pernyataan di bawah ini hingga bagian akhir untuk melanjutkan proses persetujuan.</span>
+                        </div>
+                        <span id="scroll-progress-badge" class="font-mono font-semibold px-2 py-0.5 rounded bg-blue-100 text-blue-800 shrink-0">0%</span>
+                    </div>
+
+                    <!-- THE FORMAL A4 DOCUMENT -->
+                    <div id="printable-document" class="a4-paper rounded-2xl p-6 sm:p-10 md:p-12 text-navy-900 relative overflow-hidden">
+                        
+                        <!-- Watermark for Non-Signed or Rejected -->
+                        <div id="doc-watermark" class="pointer-events-none select-none absolute inset-0 flex items-center justify-center opacity-[0.04] rotate-[-25deg] text-6xl sm:text-7xl font-black tracking-widest uppercase">
+                            DRAFT
+                        </div>
+
+                        <!-- Document Letterhead -->
+                        <div class="border-b-2 border-navy-900 pb-5 mb-6 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
+                            <div>
+                                <div class="text-[11px] font-bold tracking-[0.2em] text-emerald-700 uppercase mb-1">Konfirmasi Administrasi Keuangan</div>
+                                <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-navy-900">SURAT PERNYATAAN KESEDIAAN MENERIMA DANA</h2>
+                            </div>
+                            <div class="sm:text-right font-mono text-xs text-slate-600 space-y-0.5">
+                                <div class="font-bold text-navy-900" id="doc-view-ref">No. Ref: -</div>
+                                <div id="doc-view-id">ID: -</div>
+                                <div id="doc-view-date">Tanggal: -</div>
+                            </div>
+                        </div>
+
+                        <!-- 1. Identitas Pengirim dan Penerima -->
+                        <div class="space-y-4 text-sm leading-relaxed">
+                            <p>Saya yang bertanda tangan di bawah ini selaku pihak penerima dana yang ditunjuk:</p>
+                            
+                            <div class="bg-slate-50/90 border border-slate-200/80 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">Pihak Penerima Dana</span>
+                                    <span class="font-bold text-base text-navy-900 block mt-0.5" id="doc-view-recipient">-</span>
+                                    <span class="text-xs text-slate-500 block mt-0.5">Pemilik Sah Kedua Rekening Tujuan</span>
+                                </div>
+                                <div class="sm:border-l sm:border-slate-200 sm:pl-4">
+                                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">Sumber / Pengirim Dana</span>
+                                    <span class="font-bold text-base text-navy-900 block mt-0.5" id="doc-view-sender">-</span>
+                                    <span class="text-xs text-slate-500 block mt-0.5">Institusi Asal Pengiriman Dana</span>
+                                </div>
+                            </div>
+
+                            <p>Dengan ini menyatakan bersedia menerima penyaluran dana dari <strong id="doc-view-sender-inline">-</strong> yang dilaksanakan melalui <strong>dua transaksi transfer langsung secara terpisah</strong> dari sumber dana yang sama menuju dua rekening bank berbeda atas nama saya sendiri, dengan rincian sebagai berikut:</p>
+
+                            <!-- 2 & 3. Rincian Rekening Pertama dan Kedua -->
+                            <div class="border border-slate-200 rounded-xl overflow-hidden my-4">
+                                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                                    <thead>
+                                        <tr class="bg-navy-900 text-white text-[11px] uppercase tracking-wider">
+                                            <th class="py-2.5 px-4">Keterangan Jalur Transfer</th>
+                                            <th class="py-2.5 px-4">Bank & Nomor Rekening</th>
+                                            <th class="py-2.5 px-4">Nama Pemilik Rekening</th>
+                                            <th class="py-2.5 px-4 text-right">Nominal Rencana</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-200">
+                                        <tr>
+                                            <td class="py-3 px-4 font-medium">
+                                                Transaksi Langsung #1
+                                                <span class="block text-[11px] text-slate-500 font-normal">Dari sumber dana utama</span>
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <span class="font-bold text-navy-900 block">Bank BCA</span>
+                                                <span class="font-mono text-slate-700" id="doc-view-bca-num">-</span>
+                                            </td>
+                                            <td class="py-3 px-4 font-medium" id="doc-view-bca-holder">-</td>
+                                            <td class="py-3 px-4 text-right font-mono font-semibold" id="doc-view-bca-amt">Rp0</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="py-3 px-4 font-medium">
+                                                Transaksi Langsung #2
+                                                <span class="block text-[11px] text-slate-500 font-normal">Dari sumber dana utama</span>
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <span class="font-bold text-navy-900 block">Bank BRI</span>
+                                                <span class="font-mono text-slate-700" id="doc-view-bri-num">-</span>
+                                            </td>
+                                            <td class="py-3 px-4 font-medium" id="doc-view-bri-holder">-</td>
+                                            <td class="py-3 px-4 text-right font-mono font-semibold" id="doc-view-bri-amt">Rp0</td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <!-- 4. Total Rencana Dana -->
+                                        <tr class="bg-emerald-50/80 border-t-2 border-navy-900 font-bold text-navy-900">
+                                            <td colspan="3" class="py-3 px-4 text-right uppercase text-xs tracking-wider">Total Rencana Dana Diterima</td>
+                                            <td class="py-3 px-4 text-right font-mono text-base text-emerald-700" id="doc-view-total">Rp0</td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+
+                            <!-- 5. Tujuan Transaksi -->
+                            <div class="bg-slate-50 border-l-4 border-navy-900 p-3.5 rounded-r-xl">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Tujuan Transaksi / Alokasi Dana:</span>
+                                <p class="text-navy-900 font-medium" id="doc-view-purpose">-</p>
+                            </div>
+
+                            <!-- 6. Pernyataan Kesediaan Menerima Dana -->
+                            <div class="space-y-2.5 pt-2 text-slate-700 text-xs sm:text-sm">
+                                <h3 class="font-bold text-navy-900 uppercase text-xs tracking-wider">Pernyataan & Ketentuan Penerima:</h3>
+                                <ol class="list-decimal pl-5 space-y-1.5">
+                                    <li>Saya menyatakan bahwa kedua rekening tujuan (Bank BCA dan Bank BRI) yang tercantum di atas adalah benar milik saya pribadi dengan nama pemilik rekening yang identik dan aktif digunakan.</li>
+                                    <li>Saya memahami bahwa kedua transaksi tersebut merupakan pengiriman langsung secara terpisah dari sumber dana yang sama (<span id="doc-view-sender-clause" class="font-medium">-</span>), dan bukan merupakan pemindahan dana antarbank dari rekening BCA ke rekening BRI maupun sebaliknya.</li>
+                                    <li>Dokumen pernyataan ini dibuat sebagai bentuk konfirmasi kesediaan dan verifikasi data rekening penerima. Dokumen ini tidak menyatakan bahwa pihak bank telah mengotorisasi, memproses, menyelesaikan, maupun menjamin pelaksanaan transaksi dana.</li>
+                                    <li>Tanda tangan elektronik yang dibubuhkan pada dokumen ini merupakan catatan persetujuan elektronik internal untuk keperluan administrasi verifikasi dan tidak diklaim sebagai tanda tangan elektronik tersertifikasi oleh Penyelenggara Sertifikasi Elektronik (PSrE) pihak ketiga.</li>
+                                </ol>
+                            </div>
+
+                            <!-- 7. Persetujuan Penerima & 8. Kolom Tanda Tangan Elektronik -->
+                            <div id="doc-bottom-anchor" class="pt-6 mt-6 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-6 items-end">
+                                <div class="text-xs text-slate-500 space-y-1.5">
+                                    <div class="font-semibold text-navy-900">Catatan Verifikasi & Integritas Dokumen:</div>
+                                    <div>Versi Dokumen: <span class="font-mono text-navy-900" id="doc-view-version">v1.0</span></div>
+                                    <div>Status Dokumen: <span class="font-mono font-bold text-navy-900" id="doc-view-status">-</span></div>
+                                    <div class="break-all">Content Hash (SHA-256 Sim): <span class="font-mono text-[10px] text-slate-600" id="doc-view-hash">-</span></div>
+                                    <div id="doc-consent-record" class="hidden pt-1 text-emerald-700 font-medium">
+                                        ✓ Persetujuan eksplisit dicatat pada <span id="doc-consent-time" class="font-mono"></span>
+                                    </div>
+                                </div>
+
+                                <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/50 text-center space-y-2">
+                                    <div class="text-xs font-semibold text-slate-600">Pihak Penerima yang Menyatakan,</div>
+                                    
+                                    <!-- Signature Image Container -->
+                                    <div id="doc-signature-box" class="h-24 flex items-center justify-center border-b border-dashed border-slate-300 my-1">
+                                        <span class="text-xs text-slate-400 italic">Menunggu Tanda Tangan Elektronik</span>
+                                    </div>
+
+                                    <div>
+                                        <div class="font-bold text-sm text-navy-900" id="doc-signer-name-display">( Nama Penanda Tangan )</div>
+                                        <div class="text-[11px] font-mono text-slate-500 mt-0.5" id="doc-signed-timestamp">Waktu TTD: Belum ditandatangani</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT SIDEBAR: Interactive Action Panel & Audit Trail (4 cols) -->
+                <div class="lg:col-span-4 space-y-5 no-print sticky top-24">
+                    
+                    <!-- PANEL A: REVIEW & VERIFICATION PANEL -->
+                    <div id="panel-review" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                        <div class="flex items-center gap-2 text-navy-900 font-bold text-base">
+                            <i data-lucide="clipboard-check" class="w-5 h-5 text-emerald-600"></i>
+                            <span>Peninjauan & Verifikasi</span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Periksa kembali kesesuaian nominal, nomor rekening BCA & BRI, serta kesamaan nama pemilik rekening sebelum menyetujui dokumen untuk ditandatangani.
+                        </p>
+
+                        <!-- Quick Verification Checklist -->
+                        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-2.5 text-xs">
+                            <label class="flex items-start gap-2.5 cursor-pointer">
+                                <input type="checkbox" id="chk-ver-1" onchange="checkReviewChecklist()" class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                <span class="text-slate-700">Identitas pengirim dan penerima sudah sesuai.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 cursor-pointer">
+                                <input type="checkbox" id="chk-ver-2" onchange="checkReviewChecklist()" class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                <span class="text-slate-700">Nomor rekening BCA & BRI serta kedua nominal transfer sudah akurat.</span>
+                            </label>
+                            <label class="flex items-start gap-2.5 cursor-pointer">
+                                <input type="checkbox" id="chk-ver-3" onchange="checkReviewChecklist()" class="mt-0.5 rounded border-slate-300 text-emerald-300 text-emerald-600 focus:ring-emerald-500">
+                                <span class="text-slate-700">Saya telah membaca keseluruhan isi surat pernyataan hingga bagian bawah.</span>
+                            </label>
+                        </div>
+
+                        <div class="space-y-2 pt-1">
+                            <button id="btn-approve-review" disabled onclick="approveDocumentForSignature()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-emerald-700 text-white font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-sm">
+                                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                                Setujui & Lanjut Tanda Tangan
+                            </button>
+                            <button onclick="openRejectModal()" class="w-full py-2 px-4 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-medium text-xs transition-colors">
+                                Tolak Dokumen (Reject)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- PANEL B: INTERACTIVE DIGITAL SIGNATURE PAD -->
+                    <div id="panel-signature" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2 text-navy-900 font-bold text-base">
+                                <i data-lucide="pen-tool" class="w-5 h-5 text-emerald-600"></i>
+                                <span>Tanda Tangan Elektronik</span>
+                            </div>
+                            <span class="text-[11px] font-mono bg-blue-50 text-blue-700 px-2 py-0.5 rounded font-medium">Canvas Aktif</span>
+                        </div>
+
+                        <!-- Signer Name Input -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap Penanda Tangan *</label>
+                            <input type="text" id="sig-signer-name" oninput="validateSignatureForm()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Masukkan nama lengkap Anda">
+                            <p id="sig-name-hint" class="text-[11px] text-slate-500 mt-1">Harus sesuai dengan nama penerima pada dokumen.</p>
+                        </div>
+
+                        <!-- Real-time Timestamp Display -->
+                        <div class="flex items-center justify-between text-xs bg-slate-50 px-3 py-2 rounded-lg border border-slate-200/70">
+                            <span class="text-slate-500">Waktu Penandatanganan:</span>
+                            <span id="sig-live-clock" class="font-mono font-medium text-navy-900">-</span>
+                        </div>
+
+                        <!-- Signature Canvas Area -->
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-semibold text-slate-700">Goreskan Tanda Tangan di Bawah *</label>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="undoSignature()" id="btn-sig-undo" disabled class="px-2 py-1 text-[11px] font-medium bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 rounded-md flex items-center gap-1 transition-colors">
+                                        <i data-lucide="undo-2" class="w-3 h-3"></i> Undo
+                                    </button>
+                                    <button type="button" onclick="clearSignature()" class="px-2 py-1 text-[11px] font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-md flex items-center gap-1 transition-colors">
+                                        <i data-lucide="eraser" class="w-3 h-3"></i> Clear
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="relative border-2 border-dashed border-slate-300 rounded-xl bg-slate-50/50 overflow-hidden h-40">
+                                <canvas id="signature-canvas" class="w-full h-full block"></canvas>
+                                <div id="sig-placeholder" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-slate-400">
+                                    <i data-lucide="gesture" class="w-6 h-6 mb-1 opacity-50"></i>
+                                    <span class="text-xs">Gunakan mouse atau jari Anda di sini</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Signature Preview Box -->
+                        <div id="sig-preview-container" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between">
+                            <span class="text-[11px] text-slate-500 font-medium">Pratinjau Hasil Goresan:</span>
+                            <img id="sig-preview-img" src="" alt="Preview Tanda Tangan" class="h-10 object-contain bg-white px-2 rounded border border-slate-100">
+                        </div>
+
+                        <!-- Mandatory Legal Consent Checkbox -->
+                        <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3">
+                            <label class="flex items-start gap-2.5 cursor-pointer">
+                                <input type="checkbox" id="sig-consent-checkbox" onchange="validateSignatureForm()" class="mt-0.5 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500">
+                                <span class="text-[11px] leading-relaxed text-navy-900 font-medium">
+                                    "Saya telah membaca, memahami, dan menyetujui isi dokumen ini. Saya menyatakan bahwa identitas serta informasi rekening yang dicantumkan telah saya periksa."
+                                </span>
+                            </label>
+                        </div>
+
+                        <!-- Signature Action Buttons -->
+                        <div class="space-y-2 pt-1">
+                            <button type="button" id="btn-execute-sign" disabled onclick="confirmSignaturePrompt()" class="w-full py-3 px-4 rounded-xl bg-emerald-600 disabled:bg-slate-200 disabled:text-slate-400 hover:bg-emerald-700 text-white font-semibold text-sm transition-all flex items-center justify-center gap-2 shadow-sm">
+                                <i data-lucide="shield-check" class="w-4 h-4"></i>
+                                Simpan dan Tandatangani
+                            </button>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" onclick="backToReviewMode()" class="py-2 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium transition-colors">
+                                    Kembali ke Dokumen
+                                </button>
+                                <button type="button" onclick="clearSignature()" class="py-2 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-medium transition-colors">
+                                    Hapus Tanda Tangan
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL C: COMPLETION, PDF EXPORT & VERSIONING -->
+                    <div id="panel-completed" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                        <div class="flex items-center gap-2.5 text-emerald-700 font-bold text-base">
+                            <div class="p-2 bg-emerald-100 rounded-xl">
+                                <i data-lucide="file-check" class="w-5 h-5 text-emerald-700"></i>
+                            </div>
+                            <div>
+                                <span>Dokumen Terverifikasi</span>
+                                <span class="block text-[11px] font-normal text-slate-500">Tanda tangan elektronik tersimpan</span>
+                            </div>
+                        </div>
+
+                        <!-- Digital Signature Record Metadata -->
+                        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-2 text-xs">
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">Penanda Tangan:</span>
+                                <span class="font-semibold text-navy-900" id="rec-signer">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">Waktu TTD:</span>
+                                <span class="font-mono text-navy-900" id="rec-sig-time">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">Consent Timestamp:</span>
+                                <span class="font-mono text-navy-900" id="rec-consent-time">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500">Versi Dokumen:</span>
+                                <span class="font-mono text-navy-900" id="rec-version">-</span>
+                            </div>
+                        </div>
+
+                        <!-- Non-proof Disclaimer -->
+                        <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3 text-[11px] text-amber-900 leading-relaxed">
+                            <strong>Catatan Status:</strong> Status <strong>SIGNED</strong> menandakan persetujuan elektronik penerima telah sah tercatat pada dokumen, dan bukan merupakan bukti bahwa dana transfer telah masuk ke rekening.
+                        </div>
+
+                        <!-- Primary Export Actions -->
+                        <div class="space-y-2.5">
+                            <button onclick="generateA4PDF()" class="w-full py-2.5 px-4 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-sm">
+                                <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i>
+                                Download PDF (A4)
+                            </button>
+                            <button onclick="window.print()" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-navy-900 font-medium text-sm transition-colors flex items-center justify-center gap-2">
+                                <i data-lucide="printer" class="w-4 h-4 text-slate-600"></i>
+                                Print Document
+                            </button>
+                            <button id="btn-mark-completed" onclick="markDocumentCompleted()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition-colors flex items-center justify-center gap-2">
+                                <i data-lucide="award" class="w-4 h-4"></i>
+                                Terbitkan & Selesaikan (COMPLETED)
+                            </button>
+                        </div>
+
+                        <!-- Immutability & New Version Option -->
+                        <div class="pt-3 border-t border-slate-100">
+                            <p class="text-[11px] text-slate-500 mb-2">Dokumen yang telah ditandatangani terkunci permanen. Perlu perubahan data?</p>
+                            <button onclick="createNewVersionFromCurrent()" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 text-xs font-medium transition-colors flex items-center justify-center gap-1.5">
+                                <i data-lucide="git-branch" class="w-3.5 h-3.5"></i> Buat Versi Baru (Revisi)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- PANEL D: REJECTED / CANCELLED STATE -->
+                    <div id="panel-terminated" class="hidden bg-white rounded-2xl border border-rose-200 shadow-sm p-5 space-y-3">
+                        <div class="flex items-center gap-2 text-rose-700 font-bold text-sm">
+                            <i data-lucide="x-circle" class="w-5 h-5"></i>
+                            <span id="term-title">Dokumen Ditolak / Dibatalkan</span>
+                        </div>
+                        <p class="text-xs text-slate-600" id="term-reason">Dokumen ini tidak dapat dilanjutkan ke proses tanda tangan.</p>
+                        <button onclick="createNewVersionFromCurrent()" class="w-full py-2 px-3 rounded-xl bg-navy-900 text-white text-xs font-medium hover:bg-navy-800 transition-colors">
+                            Buat Versi Baru untuk Perbaikan
+                        </button>
+                    </div>
+
+                    <!-- AUDIT TRAIL / ACTIVITY HISTORY -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-semibold text-navy-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="history" class="w-4 h-4 text-slate-500"></i> Riwayat Aktivitas & Audit
+                            </h3>
+                            <span class="text-[10px] text-slate-400">Masked Log</span>
+                        </div>
+                        <div id="ws-audit-log" class="space-y-3 max-h-60 overflow-y-auto pr-1 text-xs">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== VIEW 5: SETTINGS & SECURITY ==================== -->
+        <section id="view-settings" class="view-section hidden space-y-6">
+            <div>
+                <h1 class="text-2xl font-bold text-navy-900 tracking-tight">Pengaturan Sistem & Keamanan</h1>
+                <p class="text-sm text-slate-500 mt-1">Konfigurasi penyimpanan lokal, kebijakan privasi data rekening, dan manajemen data demonstrasi.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
+                    <div class="flex items-center gap-2.5 text-navy-900 font-bold">
+                        <i data-lucide="lock" class="w-5 h-5 text-emerald-600"></i>
+                        <h2>Kebijakan Keamanan & Privasi Data</h2>
+                    </div>
+                    <ul class="space-y-3 text-xs sm:text-sm text-slate-600">
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                            <span><strong>Penyimpanan Lokal Terisolasi:</strong> Seluruh dokumen, tanda tangan digital, dan metadata disimpan secara lokal di browser Anda (LocalStorage) tanpa dikirim ke server pihak ketiga.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                            <span><strong>Masking Log Publik:</strong> Nomor rekening bank disamarkan (masked) pada tabel ringkasan dan log aktivitas audit untuk mencegah kebocoran informasi sensitif.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                            <span><strong>Immutability Dokumen:</strong> Dokumen berstatus SIGNED atau COMPLETED terkunci dari penyuntingan. Perubahan hanya diizinkan melalui pembuatan versi baru.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 shadow-sm">
+                    <div class="flex items-center gap-2.5 text-navy-900 font-bold">
+                        <i data-lucide="database" class="w-5 h-5 text-navy-900"></i>
+                        <h2>Manajemen Data Demonstrasi</h2>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        Atur ulang aplikasi ke kondisi awal dengan memuat ulang skenario demonstrasi standar (Bank Arta Graha Internasional — Alokasi BCA Rp10.000.000 & BRI Rp10.000.000).
+                    </p>
+                    <div class="pt-2">
+                        <button onclick="resetDemoSystem()" class="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-medium text-xs sm:text-sm transition-colors flex items-center gap-2">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i> Reset & Muat Ulang Data Demonstrasi
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- CUSTOM CONFIRMATION MODAL (No browser alert/confirm) -->
+    <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-navy-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div class="flex items-center gap-3">
+                <div id="modal-icon-box" class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                    <i data-lucide="shield-alert" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-navy-900 text-base" id="modal-title">Konfirmasi Tindakan</h3>
+                    <p class="text-xs text-slate-500" id="modal-subtitle">Verifikasi sebelum melanjutkan</p>
+                </div>
+            </div>
+            
+            <p class="text-sm text-slate-600 leading-relaxed" id="modal-body">Apakah Anda yakin?</p>
+            
+            <div id="modal-input-container" class="hidden">
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Alasan Penolakan / Pembatalan *</label>
+                <input type="text" id="modal-reason-input" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" placeholder="Tuliskan alasan singkat...">
+            </div>
+
+            <div class="flex justify-end gap-2.5 pt-2">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50">
+                    Batal
+                </button>
+                <button type="button" id="modal-confirm-btn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium shadow-sm">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. STATE & DATA INITIALIZATION
+        // =========================================================================
+        const STORAGE_KEY = 'dfc_documents_v1';
+        let documents = [];
+        let activeDocId = null;
+        let clockInterval = null;
+
+        // Signature Canvas Variables
+        let canvas, ctx;
+        let isDrawing = false;
+        let strokes = []; // Array of stroke paths for Undo capability
+        let currentStroke = [];
+
+        // Format Currency IDR
+        function formatRupiah(num) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(num || 0);
+        }
+
+        // Mask Account Number for Public Logs & Tables (Security Requirement)
+        function maskAccount(accNum) {
+            if (!accNum || accNum.length < 4) return '****';
+            return '••••' + accNum.slice(-4);
+        }
+
+        // Generate Simple Deterministic Content Hash (SHA-256 Simulation)
+        async function computeDocHash(docObj) {
+            const payload = `${docObj.refNumber}|${docObj.sender}|${docObj.recipient}|${docObj.bca.accountNumber}|${docObj.bca.amount}|${docObj.bri.accountNumber}|${docObj.bri.amount}|${docObj.purpose}|${docObj.version}`;
+            if (window.crypto && window.crypto.subtle) {
+                const msgUint8 = new TextEncoder().encode(payload);
+                const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').substring(0, 32).toUpperCase();
+            }
+            return btoa(payload).substring(0, 24).toUpperCase();
+        }
+
+        // Format Indonesian Timestamp
+        function formatTimestamp(isoStr) {
+            if (!isoStr) return '-';
+            const d = new Date(isoStr);
+            return d.toLocaleString('id-ID', {
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            }) + ' WITA';
+        }
+
+        // Default Demonstration Data
+        function getInitialDemoDocuments() {
+            const now = new Date().toISOString();
+            return [
+                {
+                    id: 'DOC-2026-8841',
+                    refNumber: 'DFC/2026/XII/001',
+                    date: '2026-12-02',
+                    sender: 'Bank Arta Graha Internasional',
+                    recipient: 'Achmad Bahrinnada',
+                    bca: {
+                        bank: 'BCA',
+                        accountNumber: '03326939035',
+                        accountHolder: 'Achmad Bahrinnada',
+                        amount: 10000000
+                    },
+                    bri: {
+                        bank: 'BRI',
+                        accountNumber: '626101022000503',
+                        accountHolder: 'Achmad Bahrinnada',
+                        amount: 10000000
+                    },
+                    totalAmount: 20000000,
+                    purpose: 'Penerimaan alokasi dana operasional dan penyelesaian administrasi proyek melalui dua rekening bank terpisah atas nama penerima yang sama.',
+                    status: 'PENDING REVIEW',
+                    version: 'v1.0',
+                    contentHash: '8F94C21A90B7E412D88A109F34C2110E',
+                    signatureRecord: null,
+                    history: [
+                        {
+                            timestamp: now,
+                            action: 'Dokumen Dibuat (DRAFT → PENDING REVIEW)',
+                            detail: 'Alokasi dana dari Bank Arta Graha Internasional ke BCA (••••9035) & BRI (••••0503).'
+                        }
+                    ]
+                }
+            ];
+        }
+
+        function loadDocuments() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) {
+                try {
+                    documents = JSON.parse(raw);
+                    // Sinkronkan dokumen demo bawaan jika masih menggunakan nama demo lama
+                    const demoDoc = documents.find(d => d.id === 'DOC-2026-8841');
+                    if (demoDoc && demoDoc.recipient === 'Aditya Pratama Wijaya') {
+                        demoDoc.recipient = 'Achmad Bahrinnada';
+                        demoDoc.bca.accountNumber = '03326939035';
+                        demoDoc.bca.accountHolder = 'Achmad Bahrinnada';
+                        demoDoc.bri.accountNumber = '626101022000503';
+                        demoDoc.bri.accountHolder = 'Achmad Bahrinnada';
+                        if (demoDoc.history && demoDoc.history.length > 0) {
+                            demoDoc.history[demoDoc.history.length - 1].detail = 'Alokasi dana dari Bank Arta Graha Internasional ke BCA (••••9035) & BRI (••••0503).';
+                        }
+                        saveDocuments();
+                    }
+                } catch (e) {
+                    documents = getInitialDemoDocuments();
+                }
+            } else {
+                documents = getInitialDemoDocuments();
+                saveDocuments();
+            }
+        }
+
+        function saveDocuments() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(documents));
+        }
+
+        // =========================================================================
+        // 2. NAVIGATION & UI HELPERS
+        // =========================================================================
+        function navigateTo(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`view-${viewName}`);
+            if (target) target.classList.remove('hidden');
+
+            // Update Desktop Nav Styling
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-navy-900', 'text-white');
+                btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+            });
+            const activeNav = document.getElementById(`nav-${viewName}`);
+            if (activeNav) {
+                activeNav.classList.remove('text-slate-600', 'hover:bg-slate-100');
+                activeNav.classList.add('bg-navy-900', 'text-white');
+            }
+
+            // Update Mobile Nav Styling
+            document.querySelectorAll('.mnav-btn').forEach(btn => {
+                btn.classList.remove('text-emerald-600', 'bg-emerald-50/70');
+                btn.classList.add('text-slate-500');
+            });
+            const activeMNav = document.getElementById(`mnav-${viewName}`);
+            if (activeMNav) {
+                activeMNav.classList.remove('text-slate-500');
+                activeMNav.classList.add('text-emerald-600', 'bg-emerald-50/70');
+            }
+
+            if (viewName === 'dashboard') renderDashboard();
+            if (viewName === 'documents') renderDocumentsTable();
+            if (viewName === 'create') initCreateForm();
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'error' 
+                ? 'bg-rose-900 text-white border-rose-700' 
+                : 'bg-navy-900 text-white border-emerald-500/40';
+            const icon = type === 'error' ? 'alert-circle' : 'check-circle-2';
+            const iconColor = type === 'error' ? 'text-rose-400' : 'text-emerald-400';
+
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm ${colors} transition-all duration-300`;
+            toast.innerHTML = `
+                <i data-lucide="${icon}" class="w-4 h-4 ${iconColor} shrink-0"></i>
+                <span class="font-medium">${message}</span>
+            `;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function getStatusBadgeHTML(status) {
+            const map = {
+                'DRAFT': 'bg-slate-100 text-slate-700 border-slate-200',
+                'PENDING REVIEW': 'bg-amber-50 text-amber-700 border-amber-200',
+                'UNDER REVIEW': 'bg-amber-100 text-amber-800 border-amber-300',
+                'PENDING SIGNATURE': 'bg-blue-50 text-blue-700 border-blue-200',
+                'SIGNED': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                'COMPLETED': 'bg-navy-900 text-emerald-400 border-navy-800',
+                'REJECTED': 'bg-rose-50 text-rose-700 border-rose-200',
+                'CANCELLED': 'bg-slate-200 text-slate-600 border-slate-300'
+            };
+            const cls = map[status] || 'bg-slate-100 text-slate-700';
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${cls}">${status}</span>`;
+        }
+
+        // =========================================================================
+        // 3. DASHBOARD & DOCUMENTS LIST RENDERING
+        // =========================================================================
+        function renderDashboard() {
+            const total = documents.length;
+            const review = documents.filter(d => ['PENDING REVIEW', 'UNDER REVIEW'].includes(d.status)).length;
+            const pendingSig = documents.filter(d => d.status === 'PENDING SIGNATURE').length;
+            const signed = documents.filter(d => d.status === 'SIGNED').length;
+            const completed = documents.filter(d => d.status === 'COMPLETED').length;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-review').textContent = review;
+            document.getElementById('stat-pending-sig').textContent = pendingSig;
+            document.getElementById('stat-signed').textContent = signed;
+            document.getElementById('stat-completed').textContent = completed;
+
+            const tbody = document.getElementById('dashboard-doc-list');
+            tbody.innerHTML = '';
+
+            documents.slice(0, 5).forEach(doc => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-3.5 px-5">
+                        <div class="font-mono font-semibold text-navy-900 text-xs">${doc.refNumber}</div>
+                        <div class="text-[11px] text-slate-400 font-mono">${doc.id} • ${doc.version}</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-medium text-navy-900 text-xs sm:text-sm">${doc.recipient}</div>
+                        <div class="text-[11px] text-slate-500">Dari: ${doc.sender}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs">
+                        <div class="text-slate-700">BCA (${maskAccount(doc.bca.accountNumber)}): <span class="font-mono font-medium">${formatRupiah(doc.bca.amount)}</span></div>
+                        <div class="text-slate-700">BRI (${maskAccount(doc.bri.accountNumber)}): <span class="font-mono font-medium">${formatRupiah(doc.bri.amount)}</span></div>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono font-bold text-navy-900 text-xs sm:text-sm">
+                        ${formatRupiah(doc.totalAmount)}
+                    </td>
+                    <td class="py-3.5 px-4">
+                        ${getStatusBadgeHTML(doc.status)}
+                    </td>
+                    <td class="py-3.5 px-5 text-right">
+                        <button onclick="openDocumentById('${doc.id}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-medium transition-colors">
+                            <span>Buka</span>
+                            <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function renderDocumentsTable() {
+            const filter = document.getElementById('filter-status').value;
+            const filtered = filter === 'ALL' ? documents : documents.filter(d => d.status === filter);
+            const tbody = document.getElementById('all-docs-list');
+            tbody.innerHTML = '';
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">Tidak ada dokumen dengan status ${filter}.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach(doc => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-3.5 px-5">
+                        <div class="font-mono font-semibold text-navy-900 text-xs">${doc.refNumber}</div>
+                        <div class="text-[11px] text-slate-400 font-mono">${doc.id} (${doc.version})</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <div class="font-medium text-navy-900">${doc.recipient}</div>
+                        <div class="text-xs text-slate-500">${doc.sender}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs font-mono text-slate-600">
+                        <div>BCA: ${maskAccount(doc.bca.accountNumber)}</div>
+                        <div>BRI: ${maskAccount(doc.bri.accountNumber)}</div>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono font-bold text-navy-900">
+                        ${formatRupiah(doc.totalAmount)}
+                    </td>
+                    <td class="py-3.5 px-4">
+                        ${getStatusBadgeHTML(doc.status)}
+                    </td>
+                    <td class="py-3.5 px-5 text-right">
+                        <button onclick="openDocumentById('${doc.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors">
+                            Kelola Dokumen
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 4. DOCUMENT CREATION & LIVE PREVIEW
+        // =========================================================================
+        function initCreateForm() {
+            const today = new Date().toISOString().split('T')[0];
+            if (!document.getElementById('inp-date').value) {
+                document.getElementById('inp-date').value = today;
+            }
+            if (!document.getElementById('inp-ref').value) {
+                const seq = String(documents.length + 1).padStart(3, '0');
+                document.getElementById('inp-ref').value = `DFC/2026/XII/${seq}`;
+            }
+            updateLivePreview();
+        }
+
+        function fillDemoData() {
+            const seq = String(documents.length + 1).padStart(3, '0');
+            document.getElementById('inp-ref').value = `DFC/2026/XII/${seq}`;
+            document.getElementById('inp-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('inp-sender').value = 'Bank Arta Graha Internasional';
+            document.getElementById('inp-recipient').value = 'Achmad Bahrinnada';
+            document.getElementById('inp-purpose').value = 'Penerimaan alokasi dana penyelesaian administrasi proyek melalui dua rekening bank berbeda atas nama penerima yang sama.';
+            
+            document.getElementById('inp-bca-num').value = '03326939035';
+            document.getElementById('inp-bca-amount').value = '10000000';
+            document.getElementById('inp-bca-holder').value = 'Achmad Bahrinnada';
+
+            document.getElementById('inp-bri-num').value = '626101022000503';
+            document.getElementById('inp-bri-amount').value = '10000000';
+            document.getElementById('inp-bri-holder').value = 'Achmad Bahrinnada';
+
+            calculateTotal();
+            validateAccountHolders();
+            updateLivePreview();
+            showToast('Data demonstrasi standar berhasil diisikan.');
+        }
+
+        function syncRecipientName() {
+            const recName = document.getElementById('inp-recipient').value;
+            const bcaHolder = document.getElementById('inp-bca-holder');
+            const briHolder = document.getElementById('inp-bri-holder');
+            if (!bcaHolder.dataset.edited) bcaHolder.value = recName;
+            if (!briHolder.dataset.edited) briHolder.value = recName;
+            validateAccountHolders();
+        }
+
+        function validateAccountHolders() {
+            const rec = document.getElementById('inp-recipient').value.trim().toLowerCase();
+            const bca = document.getElementById('inp-bca-holder').value.trim().toLowerCase();
+            const bri = document.getElementById('inp-bri-holder').value.trim().toLowerCase();
+
+            const bcaValid = rec !== '' && bca === rec;
+            const briValid = rec !== '' && bri === rec;
+
+            document.getElementById('err-bca-holder').classList.toggle('hidden', bcaValid || bca === '');
+            document.getElementById('err-bri-holder').classList.toggle('hidden', briValid || bri === '');
+
+            return bcaValid && briValid;
+        }
+
+        function calculateTotal() {
+            const bcaAmt = parseFloat(document.getElementById('inp-bca-amount').value) || 0;
+            const briAmt = parseFloat(document.getElementById('inp-bri-amount').value) || 0;
+            const total = bcaAmt + briAmt;
+            document.getElementById('calc-total-display').textContent = formatRupiah(total);
+            return total;
+        }
+
+        function updateLivePreview() {
+            document.getElementById('prev-ref').textContent = 'No. Ref: ' + (document.getElementById('inp-ref').value || '-');
+            document.getElementById('prev-date').textContent = document.getElementById('inp-date').value || '-';
+            document.getElementById('prev-sender').textContent = document.getElementById('inp-sender').value || '-';
+            document.getElementById('prev-recipient').textContent = document.getElementById('inp-recipient').value || '-';
+            document.getElementById('prev-purpose').textContent = document.getElementById('inp-purpose').value || '-';
+
+            const bcaNum = document.getElementById('inp-bca-num').value || '-';
+            const bcaHolder = document.getElementById('inp-bca-holder').value || '-';
+            const bcaAmt = parseFloat(document.getElementById('inp-bca-amount').value) || 0;
+
+            const briNum = document.getElementById('inp-bri-num').value || '-';
+            const briHolder = document.getElementById('inp-bri-holder').value || '-';
+            const briAmt = parseFloat(document.getElementById('inp-bri-amount').value) || 0;
+
+            document.getElementById('prev-bca-info').textContent = `Rek: ${bcaNum} | a.n. ${bcaHolder}`;
+            document.getElementById('prev-bca-amt').textContent = formatRupiah(bcaAmt);
+
+            document.getElementById('prev-bri-info').textContent = `Rek: ${briNum} | a.n. ${briHolder}`;
+            document.getElementById('prev-bri-amt').textContent = formatRupiah(briAmt);
+
+            document.getElementById('prev-total').textContent = formatRupiah(bcaAmt + briAmt);
+        }
+
+        async function handleCreateDocument(e) {
+            e.preventDefault();
+            if (!validateAccountHolders()) {
+                showToast('Nama pemilik rekening BCA dan BRI harus sama persis dengan nama penerima.', 'error');
+                return;
+            }
+
+            const bcaAmt = parseFloat(document.getElementById('inp-bca-amount').value) || 0;
+            const briAmt = parseFloat(document.getElementById('inp-bri-amount').value) || 0;
+            const now = new Date().toISOString();
+
+            const newDoc = {
+                id: 'DOC-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000),
+                refNumber: document.getElementById('inp-ref').value.trim(),
+                date: document.getElementById('inp-date').value,
+                sender: document.getElementById('inp-sender').value.trim(),
+                recipient: document.getElementById('inp-recipient').value.trim(),
+                bca: {
+                    bank: 'BCA',
+                    accountNumber: document.getElementById('inp-bca-num').value.trim(),
+                    accountHolder: document.getElementById('inp-bca-holder').value.trim(),
+                    amount: bcaAmt
+                },
+                bri: {
+                    bank: 'BRI',
+                    accountNumber: document.getElementById('inp-bri-num').value.trim(),
+                    accountHolder: document.getElementById('inp-bri-holder').value.trim(),
+                    amount: briAmt
+                },
+                totalAmount: bcaAmt + briAmt,
+                purpose: document.getElementById('inp-purpose').value.trim(),
+                status: 'PENDING REVIEW',
+                version: 'v1.0',
+                contentHash: '',
+                signatureRecord: null,
+                history: [
+                    {
+                        timestamp: now,
+                        action: 'Dokumen Dibuat (DRAFT → PENDING REVIEW)',
+                        detail: `Dibuat untuk penerima ${document.getElementById('inp-recipient').value.trim()} (BCA ${maskAccount(document.getElementById('inp-bca-num').value)} & BRI ${maskAccount(document.getElementById('inp-bri-num').value)}).`
+                    }
+                ]
+            };
+
+            newDoc.contentHash = await computeDocHash(newDoc);
+            documents.unshift(newDoc);
+            saveDocuments();
+
+            // Reset form
+            document.getElementById('create-doc-form').reset();
+            showToast('Dokumen berhasil dibuat dan masuk ke tahap Peninjauan.');
+            openDocumentById(newDoc.id);
+        }
+
+        // =========================================================================
+        // 5. DOCUMENT WORKSPACE (REVIEW -> APPROVE -> SIGNATURE -> COMPLETION)
+        // =========================================================================
+        function openDocumentById(docId) {
+            const doc = documents.find(d => d.id === docId);
+            if (!doc) return;
+            activeDocId = docId;
+
+            // Transition PENDING REVIEW -> UNDER REVIEW automatically when opened for review
+            if (doc.status === 'PENDING REVIEW') {
+                doc.status = 'UNDER REVIEW';
+                doc.history.unshift({
+                    timestamp: new Date().toISOString(),
+                    action: 'Status Diperbarui: UNDER REVIEW',
+                    detail: 'Penerima membuka dokumen untuk proses peninjauan dan verifikasi.'
+                });
+                saveDocuments();
+            }
+
+            navigateTo('workspace');
+            renderWorkspace(doc);
+        }
+
+        function renderWorkspace(doc) {
+            // Header & Badges
+            document.getElementById('ws-breadcrumb-id').textContent = doc.id;
+            document.getElementById('ws-title').textContent = `Pernyataan Dana — ${doc.recipient}`;
+            document.getElementById('ws-status-badge').innerHTML = getStatusBadgeHTML(doc.status);
+            document.getElementById('ws-version-badge').textContent = doc.version;
+
+            // Populate Formal Document Fields
+            document.getElementById('doc-view-ref').textContent = `No. Ref: ${doc.refNumber}`;
+            document.getElementById('doc-view-id').textContent = `ID: ${doc.id}`;
+            document.getElementById('doc-view-date').textContent = `Tanggal: ${doc.date}`;
+            
+            document.getElementById('doc-view-recipient').textContent = doc.recipient;
+            document.getElementById('doc-view-sender').textContent = doc.sender;
+            document.getElementById('doc-view-sender-inline').textContent = doc.sender;
+            document.getElementById('doc-view-sender-clause').textContent = doc.sender;
+
+            document.getElementById('doc-view-bca-num').textContent = doc.bca.accountNumber;
+            document.getElementById('doc-view-bca-holder').textContent = doc.bca.accountHolder;
+            document.getElementById('doc-view-bca-amt').textContent = formatRupiah(doc.bca.amount);
+
+            document.getElementById('doc-view-bri-num').textContent = doc.bri.accountNumber;
+            document.getElementById('doc-view-bri-holder').textContent = doc.bri.accountHolder;
+            document.getElementById('doc-view-bri-amt').textContent = formatRupiah(doc.bri.amount);
+
+            document.getElementById('doc-view-total').textContent = formatRupiah(doc.totalAmount);
+            document.getElementById('doc-view-purpose').textContent = doc.purpose;
+
+            document.getElementById('doc-view-version').textContent = doc.version;
+            document.getElementById('doc-view-status').textContent = doc.status;
+            document.getElementById('doc-view-hash').textContent = doc.contentHash;
+
+            // Watermark
+            const wm = document.getElementById('doc-watermark');
+            if (['SIGNED', 'COMPLETED'].includes(doc.status)) {
+                wm.textContent = 'VERIFIED';
+                wm.classList.add('text-emerald-700');
+            } else {
+                wm.textContent = doc.status;
+                wm.classList.remove('text-emerald-700');
+            }
+
+            // Signature Display on Document
+            const sigBox = document.getElementById('doc-signature-box');
+            const signerDisplay = document.getElementById('doc-signer-name-display');
+            const sigTimeDisplay = document.getElementById('doc-signed-timestamp');
+            const consentRec = document.getElementById('doc-consent-record');
+
+            if (doc.signatureRecord) {
+                sigBox.innerHTML = `<img src="${doc.signatureRecord.signatureImage}" alt="Tanda Tangan Elektronik" class="max-h-20 object-contain">`;
+                signerDisplay.textContent = doc.signatureRecord.signerName;
+                sigTimeDisplay.textContent = `Ditandatangani: ${formatTimestamp(doc.signatureRecord.signatureTimestamp)}`;
+                consentRec.classList.remove('hidden');
+                document.getElementById('doc-consent-time').textContent = formatTimestamp(doc.signatureRecord.consentTimestamp);
+            } else {
+                sigBox.innerHTML = `<span class="text-xs text-slate-400 italic">Menunggu Tanda Tangan Elektronik</span>`;
+                signerDisplay.textContent = `( ${doc.recipient} )`;
+                sigTimeDisplay.textContent = 'Waktu TTD: Belum ditandatangani';
+                consentRec.classList.add('hidden');
+            }
+
+            // Update Progress Stepper
+            updateStepperUI(doc.status);
+
+            // Toggle Right Panels based on Status
+            document.getElementById('panel-review').classList.add('hidden');
+            document.getElementById('panel-signature').classList.add('hidden');
+            document.getElementById('panel-completed').classList.add('hidden');
+            document.getElementById('panel-terminated').classList.add('hidden');
+            document.getElementById('review-scroll-banner').classList.add('hidden');
+
+            const topActions = document.getElementById('ws-top-actions');
+            topActions.innerHTML = '';
+
+            if (['DRAFT', 'PENDING REVIEW', 'UNDER REVIEW'].includes(doc.status)) {
+                document.getElementById('panel-review').classList.remove('hidden');
+                document.getElementById('review-scroll-banner').classList.remove('hidden');
+                
+                // Reset checkboxes
+                document.getElementById('chk-ver-1').checked = false;
+                document.getElementById('chk-ver-2').checked = false;
+                document.getElementById('chk-ver-3').checked = false;
+                checkReviewChecklist();
+                setupScrollReadingTracker();
+
+                topActions.innerHTML = `
+                    <button onclick="openCancelModal()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 text-xs font-medium">
+                        Batalkan Dokumen
+                    </button>
+                `;
+            } else if (doc.status === 'PENDING SIGNATURE') {
+                document.getElementById('panel-signature').classList.remove('hidden');
+                initSignaturePad(doc);
+            } else if (['SIGNED', 'COMPLETED'].includes(doc.status)) {
+                document.getElementById('panel-completed').classList.remove('hidden');
+                document.getElementById('rec-signer').textContent = doc.signatureRecord.signerName;
+                document.getElementById('rec-sig-time').textContent = formatTimestamp(doc.signatureRecord.signatureTimestamp);
+                document.getElementById('rec-consent-time').textContent = formatTimestamp(doc.signatureRecord.consentTimestamp);
+                document.getElementById('rec-version').textContent = doc.version;
+
+                const btnComplete = document.getElementById('btn-mark-completed');
+                if (doc.status === 'COMPLETED') {
+                    btnComplete.classList.add('hidden');
+                } else {
+                    btnComplete.classList.remove('hidden');
+                }
+
+                topActions.innerHTML = `
+                    <button onclick="generateA4PDF()" class="px-3.5 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-medium flex items-center gap-1.5 shadow-sm">
+                        <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i> Download PDF
+                    </button>
+                `;
+            } else if (['REJECTED', 'CANCELLED'].includes(doc.status)) {
+                document.getElementById('panel-terminated').classList.remove('hidden');
+                document.getElementById('term-title').textContent = `Dokumen Berstatus ${doc.status}`;
+                document.getElementById('term-reason').textContent = doc.terminationReason || 'Proses dokumen dihentikan.';
+            }
+
+            // Render Audit Log
+            renderAuditLog(doc);
+            lucide.createIcons();
+        }
+
+        function updateStepperUI(status) {
+            const steps = [
+                document.getElementById('step-1'),
+                document.getElementById('step-2'),
+                document.getElementById('step-3'),
+                document.getElementById('step-4')
+            ];
+
+            let activeIdx = 0;
+            if (['PENDING REVIEW', 'UNDER REVIEW'].includes(status)) activeIdx = 1;
+            else if (status === 'PENDING SIGNATURE') activeIdx = 2;
+            else if (['SIGNED', 'COMPLETED'].includes(status)) activeIdx = 3;
+
+            steps.forEach((stepEl, idx) => {
+                const circle = stepEl.querySelector('div');
+                const label = stepEl.querySelector('span');
+                circle.className = 'w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mb-1 transition-colors';
+                
+                if (idx < activeIdx || status === 'COMPLETED') {
+                    circle.classList.add('bg-emerald-600', 'text-white');
+                    label.className = 'text-[11px] sm:text-xs font-semibold text-emerald-700';
+                } else if (idx === activeIdx) {
+                    circle.classList.add('bg-navy-900', 'text-white', 'ring-4', 'ring-navy-900/10');
+                    label.className = 'text-[11px] sm:text-xs font-bold text-navy-900';
+                } else {
+                    circle.classList.add('bg-slate-100', 'text-slate-400');
+                    label.className = 'text-[11px] sm:text-xs font-medium text-slate-400';
+                }
+            });
+        }
+
+        function renderAuditLog(doc) {
+            const container = document.getElementById('ws-audit-log');
+            container.innerHTML = '';
+            doc.history.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'border-l-2 border-emerald-500 pl-3 py-0.5 space-y-0.5';
+                div.innerHTML = `
+                    <div class="font-semibold text-navy-900">${item.action}</div>
+                    <div class="text-slate-600 leading-snug">${item.detail}</div>
+                    <div class="text-[10px] font-mono text-slate-400">${formatTimestamp(item.timestamp)}</div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // Scroll Tracker during Review
+        function setupScrollReadingTracker() {
+            const updateScroll = () => {
+                const anchor = document.getElementById('doc-bottom-anchor');
+                if (!anchor) return;
+                const rect = anchor.getBoundingClientRect();
+                const windowHeight = window.innerHeight;
+                
+                let pct = 100;
+                if (rect.top > windowHeight) {
+                    const totalDist = document.documentElement.scrollHeight - windowHeight;
+                    pct = totalDist > 0 ? Math.min(100, Math.round((window.scrollY / totalDist) * 100)) : 100;
+                }
+                document.getElementById('scroll-progress-badge').textContent = `${pct}% Dibaca`;
+                if (pct >= 85) {
+                    document.getElementById('chk-ver-3').checked = true;
+                    checkReviewChecklist();
+                }
+            };
+            window.addEventListener('scroll', updateScroll, { passive: true });
+            updateScroll();
+        }
+
+        function checkReviewChecklist() {
+            const c1 = document.getElementById('chk-ver-1').checked;
+            const c2 = document.getElementById('chk-ver-2').checked;
+            const c3 = document.getElementById('chk-ver-3').checked;
+            document.getElementById('btn-approve-review').disabled = !(c1 && c2 && c3);
+        }
+
+        function approveDocumentForSignature() {
+            const doc = documents.find(d => d.id === activeDocId);
+            if (!doc) return;
+
+            doc.status = 'PENDING SIGNATURE';
+            doc.history.unshift({
+                timestamp: new Date().toISOString(),
+                action: 'Dokumen Disetujui untuk Tanda Tangan (PENDING SIGNATURE)',
+                detail: 'Penerima telah memverifikasi identitas dan rincian rekening BCA & BRI.'
+            });
+            saveDocuments();
+            showToast('Dokumen disetujui. Silakan bubuhkan tanda tangan elektronik Anda.');
+            renderWorkspace(doc);
+        }
+
+        function backToReviewMode() {
+            const doc = documents.find(d => d.id === activeDocId);
+            if (!doc) return;
+            doc.status = 'UNDER REVIEW';
+            doc.history.unshift({
+                timestamp: new Date().toISOString(),
+                action: 'Kembali ke Peninjauan (UNDER REVIEW)',
+                detail: 'Penerima meninjau ulang isi dokumen sebelum penandatanganan.'
+            });
+            saveDocuments();
+            renderWorkspace(doc);
+        }
+
+        // =========================================================================
+        // 6. INTERACTIVE SIGNATURE PAD (MOUSE + TOUCH + UNDO)
+        // =========================================================================
+        function initSignaturePad(doc) {
+            // Prefill signer name
+            const signerInput = document.getElementById('sig-signer-name');
+            signerInput.value = doc.recipient;
+            document.getElementById('sig-consent-checkbox').checked = false;
+
+            // Live Clock
+            if (clockInterval) clearInterval(clockInterval);
+            const updateClock = () => {
+                document.getElementById('sig-live-clock').textContent = formatTimestamp(new Date().toISOString());
+            };
+            updateClock();
+            clockInterval = setInterval(updateClock, 1000);
+
+            // Setup Canvas
+            canvas = document.getElementById('signature-canvas');
+            ctx = canvas.getContext('2d');
+            strokes = [];
+            currentStroke = [];
+
+            // Responsive High-DPI Canvas Resize
+            const resizeCanvas = () => {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+                ctx.scale(dpr, dpr);
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.lineWidth = 2.4;
+                ctx.strokeStyle = '#0f172a';
+                redrawStrokes();
+            };
+
+            setTimeout(resizeCanvas, 50);
+
+            // Coordinate extractor for Mouse & Touch
+            const getCoords = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
+                };
+            };
+
+            const startDraw = (e) => {
+                e.preventDefault();
+                isDrawing = true;
+                currentStroke = [getCoords(e)];
+                document.getElementById('sig-placeholder').classList.add('hidden');
+            };
+
+            const moveDraw = (e) => {
+                if (!isDrawing) return;
+                e.preventDefault();
+                const pt = getCoords(e);
+                currentStroke.push(pt);
+                redrawStrokes();
+            };
+
+            const endDraw = () => {
+                if (!isDrawing) return;
+                isDrawing = false;
+                if (currentStroke.length > 0) {
+                    strokes.push([...currentStroke]);
+                    currentStroke = [];
+                    updateSignaturePreview();
+                    validateSignatureForm();
+                }
+            };
+
+            // Remove old listeners if re-initialized
+            canvas.onmousedown = startDraw;
+            canvas.onmousemove = moveDraw;
+            window.onmouseup = endDraw;
+
+            canvas.ontouchstart = startDraw;
+            canvas.ontouchmove = moveDraw;
+            canvas.ontouchend = endDraw;
+
+            validateSignatureForm();
+        }
+
+        function redrawStrokes() {
+            if (!ctx || !canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            const drawPath = (path) => {
+                if (path.length === 0) return;
+                ctx.beginPath();
+                ctx.moveTo(path[0].x, path[0].y);
+                for (let i = 1; i < path.length; i++) {
+                    ctx.lineTo(path[i].x, path[i].y);
+                }
+                if (path.length === 1) {
+                    ctx.arc(path[0].x, path[0].y, 1, 0, Math.PI * 2);
+                }
+                ctx.stroke();
+            };
+
+            strokes.forEach(drawPath);
+            if (currentStroke.length > 0) drawPath(currentStroke);
+
+            document.getElementById('btn-sig-undo').disabled = strokes.length === 0;
+        }
+
+        function undoSignature() {
+            if (strokes.length === 0) return;
+            strokes.pop();
+            redrawStrokes();
+            updateSignaturePreview();
+            validateSignatureForm();
+            if (strokes.length === 0) {
+                document.getElementById('sig-placeholder').classList.remove('hidden');
+            }
+        }
+
+        function clearSignature() {
+            strokes = [];
+            currentStroke = [];
+            redrawStrokes();
+            document.getElementById('sig-placeholder').classList.remove('hidden');
+            document.getElementById('sig-preview-container').classList.add('hidden');
+            validateSignatureForm();
+        }
+
+        function updateSignaturePreview() {
+            if (strokes.length === 0) {
+                document.getElementById('sig-preview-container').classList.add('hidden');
+                return;
+            }
+            const dataUrl = canvas.toDataURL('image/png');
+            document.getElementById('sig-preview-img').src = dataUrl;
+            document.getElementById('sig-preview-container').classList.remove('hidden');
+        }
+
+        function validateSignatureForm() {
+            const doc = documents.find(d => d.id === activeDocId);
+            if (!doc) return;
+
+            const nameVal = document.getElementById('sig-signer-name').value.trim();
+            const consentChecked = document.getElementById('sig-consent-checkbox').checked;
+            const hasSignature = strokes.length > 0;
+            const nameMatches = nameVal.toLowerCase() === doc.recipient.toLowerCase();
+
+            const hintEl = document.getElementById('sig-name-hint');
+            if (nameVal !== '' && !nameMatches) {
+                hintEl.textContent = `Nama harus sesuai dengan penerima dokumen: "${doc.recipient}"`;
+                hintEl.className = 'text-[11px] text-rose-600 mt-1 font-medium';
+            } else {
+                hintEl.textContent = 'Identitas penanda tangan valid sesuai dokumen.';
+                hintEl.className = 'text-[11px] text-emerald-600 mt-1';
+            }
+
+            const isValid = nameMatches && consentChecked && hasSignature;
+            document.getElementById('btn-execute-sign').disabled = !isValid;
+        }
+
+        function confirmSignaturePrompt() {
+            openModal({
+                title: 'Konfirmasi Penandatanganan Elektronik',
+                subtitle: 'Dokumen akan dikunci secara permanen setelah ditandatangani',
+                body: 'Dengan menekan "Ya, Tandatangani Dokumen", persetujuan dan tanda tangan elektronik Anda akan direkam beserta stempel waktu. Dokumen tidak dapat diubah kembali tanpa membuat versi revisi baru.',
+                confirmText: 'Ya, Tandatangani Dokumen',
+                confirmClass: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                onConfirm: () => {
+                    executeSignature();
+                    closeModal();
+                }
+            });
+        }
+
+        function executeSignature() {
+            const doc = documents.find(d => d.id === activeDocId);
+            if (!doc) return;
+
+            const now = new Date().toISOString();
+            const sigDataUrl = canvas.toDataURL('image/png');
+            const signerName = document.getElementById('sig-signer-name').value.trim();
+
+            doc.status = 'SIGNED';
+            doc.signatureRecord = {
+                documentId: doc.id,
+                signerName: signerName,
+                signatureImage: sigDataUrl,
+                consentTimestamp: now,
+                signatureTimestamp: now,
+                documentVersion: doc.version,
+                documentContentHash: doc.contentHash,
+                status: 'SIGNED'
+            };
+
+            doc.history.unshift({
+                timestamp: now,
+                action: 'Dokumen Ditandatangani Elektronik (SIGNED)',
+                detail: `Ditandatangani oleh ${signerName}. Hash dokumen: ${doc.contentHash.substring(0, 12)}...`
+            });
+
+            if (clockInterval) clearInterval(clockInterval);
+            saveDocuments();
+            showToast('Dokumen berhasil ditandatangani dan dikunci.');
+            renderWorkspace(doc);
+        }
+
+        function markDocumentCompleted() {
+            const doc = documents.find(d => d.id === activeDocId);
+            if (!doc || doc.status !== 'SIGNED') return;
+
+            const now = new Date().toISOString();
+            doc.status = 'COMPLETED';
+            doc.signatureRecord.status = 'COMPLETED';
+            doc.history.unshift({
+                timestamp: now,
+                action: 'Dokumen Selesai Diterbitkan (COMPLETED)',
+                detail: 'Proses administrasi konfirmasi penerimaan dana telah selesai.'
+            });
+
+            saveDocuments();
+            showToast('Status dokumen diperbarui menjadi COMPLETED.');
+            renderWorkspace(doc);
+        }
+
+        function createNewVersionFromCurrent() {
+            const doc = documents.find(d => d.id === activeDocId);
+            if (!doc) return;
+
+            const currentVerNum = parseFloat(doc.version.replace('v', '')) || 1.0;
+            const nextVer = 'v' + (currentVerNum + 1).toFixed(1);
+
+            // Populate Create Form with current doc values for editing
+            navigateTo('create');
+            document.getElementById('inp-ref').value = `${doc.refNumber}-REV`;
+            document.getElementById('inp-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('inp-sender').value = doc.sender;
+            document.getElementById('inp-recipient').value = doc.recipient;
+            document.getElementById('inp-purpose').value = doc.purpose;
+            document.getElementById('inp-bca-num').value = doc.bca.accountNumber;
+            document.getElementById('inp-bca-amount').value = doc.bca.amount;
+            document.getElementById('inp-bca-holder').value = doc.bca.accountHolder;
+            document.getElementById('inp-bri-num').value = doc.bri.accountNumber;
+            document.getElementById('inp-bri-amount').value = doc.bri.amount;
+            document.getElementById('inp-bri-holder').value = doc.bri.accountHolder;
+
+            calculateTotal();
+            validateAccountHolders();
+            updateLivePreview();
+            showToast(`Formulir dimuat dari ${doc.refNumber} untuk pembuatan versi baru (${nextVer}).`);
+        }
+
+        // =========================================================================
+        // 7. A4 PDF GENERATION (jsPDF)
+        // =========================================================================
+        function generateA4PDF() {
+            const doc = documents.find(d => d.id === activeDocId);
+            if (!doc) return;
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const margin = 20;
+                const pageWidth = 210;
+                const contentWidth = pageWidth - (margin * 2);
+                let y = 20;
+
+                // Header
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(9);
+                pdf.setTextColor(4, 120, 87); // Emerald 700
+                pdf.text('KONFIRMASI ADMINISTRASI KEUANGAN', margin, y);
+                
+                y += 6;
+                pdf.setFontSize(14);
+                pdf.setTextColor(15, 23, 42); // Navy 900
+                pdf.text('SURAT PERNYATAAN KESEDIAAN MENERIMA DANA', margin, y);
+
+                y += 6;
+                pdf.setFont('courier', 'normal');
+                pdf.setFontSize(9);
+                pdf.setTextColor(71, 85, 105);
+                pdf.text(`No. Referensi: ${doc.refNumber}   |   ID: ${doc.id}   |   Versi: ${doc.version}`, margin, y);
+
+                y += 4;
+                pdf.setDrawColor(15, 23, 42);
+                pdf.setLineWidth(0.6);
+                pdf.line(margin, y, pageWidth - margin, y);
+
+                // Metadata & Parties
+                y += 9;
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(10);
+                pdf.setTextColor(15, 23, 42);
+                pdf.text(`Tanggal Dokumen : ${doc.date}`, margin, y);
+                y += 6;
+                pdf.text(`Pihak Pengirim  : ${doc.sender}`, margin, y);
+                y += 6;
+                pdf.text(`Pihak Penerima  : ${doc.recipient}`, margin, y);
+
+                // Intro Paragraph
+                y += 10;
+                const introText = `Saya yang bertanda tangan di bawah ini selaku pihak penerima dana yang ditunjuk, dengan ini menyatakan bersedia menerima penyaluran dana dari ${doc.sender} yang dilaksanakan melalui dua transaksi transfer langsung secara terpisah dari sumber dana yang sama menuju dua rekening bank berbeda atas nama saya sendiri, dengan rincian sebagai berikut:`;
+                const splitIntro = pdf.splitTextToSize(introText, contentWidth);
+                pdf.text(splitIntro, margin, y);
+                y += (splitIntro.length * 5) + 4;
+
+                // Table Header
+                pdf.setFillColor(15, 23, 42);
+                pdf.rect(margin, y, contentWidth, 8, 'F');
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(8.5);
+                pdf.setTextColor(255, 255, 255);
+                pdf.text('TRANSAKSI', margin + 3, y + 5.5);
+                pdf.text('BANK & NO. REKENING', margin + 42, y + 5.5);
+                pdf.text('PEMILIK REKENING', margin + 95, y + 5.5);
+                pdf.text('NOMINAL', pageWidth - margin - 3, y + 5.5, { align: 'right' });
+
+                // Row 1: BCA
+                y += 8;
+                pdf.setDrawColor(203, 213, 225);
+                pdf.setLineWidth(0.3);
+                pdf.rect(margin, y, contentWidth, 12);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setTextColor(15, 23, 42);
+                pdf.text('Transfer Langsung #1', margin + 3, y + 5);
+                pdf.setFontSize(7.5);
+                pdf.setTextColor(100, 116, 139);
+                pdf.text('Sumber dana utama', margin + 3, y + 9.5);
+
+                pdf.setFontSize(8.5);
+                pdf.setTextColor(15, 23, 42);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text(`Bank ${doc.bca.bank}`, margin + 42, y + 5);
+                pdf.setFont('courier', 'normal');
+                pdf.text(doc.bca.accountNumber, margin + 42, y + 9.5);
+
+                pdf.setFont('helvetica', 'normal');
+                pdf.text(doc.bca.accountHolder, margin + 95, y + 7);
+                pdf.setFont('courier', 'bold');
+                pdf.text(formatRupiah(doc.bca.amount), pageWidth - margin - 3, y + 7, { align: 'right' });
+
+                // Row 2: BRI
+                y += 12;
+                pdf.rect(margin, y, contentWidth, 12);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setTextColor(15, 23, 42);
+                pdf.text('Transfer Langsung #2', margin + 3, y + 5);
+                pdf.setFontSize(7.5);
+                pdf.setTextColor(100, 116, 139);
+                pdf.text('Sumber dana utama', margin + 3, y + 9.5);
+
+                pdf.setFontSize(8.5);
+                pdf.setTextColor(15, 23, 42);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text(`Bank ${doc.bri.bank}`, margin + 42, y + 5);
+                pdf.setFont('courier', 'normal');
+                pdf.text(doc.bri.accountNumber, margin + 42, y + 9.5);
+
+                pdf.setFont('helvetica', 'normal');
+                pdf.text(doc.bri.accountHolder, margin + 95, y + 7);
+                pdf.setFont('courier', 'bold');
+                pdf.text(formatRupiah(doc.bri.amount), pageWidth - margin - 3, y + 7, { align: 'right' });
+
+                // Total Row
+                y += 12;
+                pdf.setFillColor(236, 253, 245);
+                pdf.rect(margin, y, contentWidth, 9, 'FD');
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(9);
+                pdf.setTextColor(15, 23, 42);
+                pdf.text('TOTAL RENCANA DANA DITERIMA', margin + 3, y + 6);
+                pdf.setFont('courier', 'bold');
+                pdf.setTextColor(4, 120, 87);
+                pdf.text(formatRupiah(doc.totalAmount), pageWidth - margin - 3, y + 6, { align: 'right' });
+
+                // Purpose
+                y += 15;
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(9);
+                pdf.setTextColor(15, 23, 42);
+                pdf.text('Tujuan Transaksi / Alokasi Dana:', margin, y);
+                y += 5;
+                pdf.setFont('helvetica', 'normal');
+                const splitPurpose = pdf.splitTextToSize(doc.purpose, contentWidth);
+                pdf.text(splitPurpose, margin, y);
+                y += (splitPurpose.length * 4.5) + 5;
+
+                // Clauses
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('Pernyataan & Ketentuan Penerima:', margin, y);
+                y += 5;
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(8.5);
+                const clauses = [
+                    '1. Kedua rekening tujuan (Bank BCA dan Bank BRI) di atas adalah benar milik saya pribadi dengan nama pemilik rekening yang sama.',
+                    `2. Kedua transaksi merupakan pengiriman langsung secara terpisah dari sumber dana yang sama (${doc.sender}), dan bukan pemindahan dana antarbank dari BCA ke BRI maupun sebaliknya.`,
+                    '3. Dokumen ini adalah pernyataan kesediaan menerima dana dan verifikasi rekening, bukan bukti bahwa bank telah mengotorisasi, memproses, atau menjamin transaksi.',
+                    '4. Tanda tangan elektronik pada dokumen ini adalah catatan persetujuan elektronik internal dan tidak diklaim sebagai tanda tangan tersertifikasi PSrE.'
+                ];
+                clauses.forEach(c => {
+                    const lines = pdf.splitTextToSize(c, contentWidth);
+                    pdf.text(lines, margin, y);
+                    y += (lines.length * 4.2) + 1.5;
+                });
+
+                // Signature & Record Block
+                y += 6;
+                pdf.setDrawColor(203, 213, 225);
+                pdf.line(margin, y, pageWidth - margin, y);
+                y += 7;
+
+                // Left Metadata
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(8.5);
+                pdf.text('Rekam Jejak Digital & Integritas:', margin, y);
+                pdf.setFont('courier', 'normal');
+                pdf.setFontSize(7.5);
+                pdf.setTextColor(71, 85, 105);
+                pdf.text(`Status Dokumen : ${doc.status}`, margin, y + 5);
+                pdf.text(`Versi Dokumen  : ${doc.version}`, margin, y + 9.5);
+                pdf.text(`Hash Konten    : ${doc.contentHash}`, margin, y + 14);
+                if (doc.signatureRecord) {
+                    pdf.text(`Consent Time   : ${formatTimestamp(doc.signatureRecord.consentTimestamp)}`, margin, y + 18.5);
+                    pdf.text(`Signed Time    : ${formatTimestamp(doc.signatureRecord.signatureTimestamp)}`, margin, y + 23);
+                }
+
+                // Right Signature Box
+                const sigBoxX = pageWidth - margin - 65;
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(8.5);
+                pdf.setTextColor(15, 23, 42);
+                pdf.text('Pihak Penerima yang Menyatakan,', sigBoxX + 32.5, y, { align: 'center' });
+
+                if (doc.signatureRecord && doc.signatureRecord.signatureImage) {
+                    pdf.addImage(doc.signatureRecord.signatureImage, 'PNG', sigBoxX + 7.5, y + 3, 50, 20);
+                }
+
+                pdf.line(sigBoxX + 5, y + 25, sigBoxX + 60, y + 25);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text(doc.signatureRecord ? doc.signatureRecord.signerName : doc.recipient, sigBoxX + 32.5, y + 30, { align: 'center' });
+
+                pdf.save(`${doc.refNumber.replace(/\//g, '-')}_${doc.id}.pdf`);
+                showToast('Dokumen PDF (A4) berhasil diunduh.');
+            } catch (err) {
+                console.error(err);
+                showToast('Gagal membuat PDF. Silakan gunakan tombol Print Document.', 'error');
+            }
+        }
+
+        // =========================================================================
+        // 8. CUSTOM MODAL & TERMINATION HANDLERS
+        // =========================================================================
+        let currentModalConfirmCallback = null;
+
+        function openModal({ title, subtitle, body, showInput = false, confirmText = 'Konfirmasi', confirmClass = 'bg-emerald-600 text-white', onConfirm }) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-subtitle').textContent = subtitle;
+            document.getElementById('modal-body').textContent = body;
+            
+            const inputContainer = document.getElementById('modal-input-container');
+            const inputEl = document.getElementById('modal-reason-input');
+            inputEl.value = '';
+            inputContainer.classList.toggle('hidden', !showInput);
+
+            const confirmBtn = document.getElementById('modal-confirm-btn');
+            confirmBtn.textContent = confirmText;
+            confirmBtn.className = `px-4 py-2 rounded-xl text-xs sm:text-sm font-medium shadow-sm transition-colors ${confirmClass}`;
+            
+            currentModalConfirmCallback = onConfirm;
+            confirmBtn.onclick = () => {
+                if (currentModalConfirmCallback) currentModalConfirmCallback(inputEl.value.trim());
+            };
+
+            document.getElementById('custom-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('custom-modal').classList.add('hidden');
+            currentModalConfirmCallback = null;
+        }
+
+        function openRejectModal() {
+            openModal({
+                title: 'Tolak Dokumen (REJECTED)',
+                subtitle: 'Dokumen akan dihentikan dari alur penandatanganan',
+                body: 'Masukkan alasan penolakan dokumen ini (misalnya terdapat ketidaksesuaian nominal atau data rekening):',
+                showInput: true,
+                confirmText: 'Tolak Dokumen',
+                confirmClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+                onConfirm: (reason) => {
+                    const doc = documents.find(d => d.id === activeDocId);
+                    if (!doc) return;
+                    doc.status = 'REJECTED';
+                    doc.terminationReason = reason || 'Ditolak oleh penerima saat peninjauan.';
+                    doc.history.unshift({
+                        timestamp: new Date().toISOString(),
+                        action: 'Dokumen Ditolak (REJECTED)',
+                        detail: doc.terminationReason
+                    });
+                    saveDocuments();
+                    closeModal();
+                    showToast('Dokumen ditandai sebagai REJECTED.', 'error');
+                    renderWorkspace(doc);
+                }
+            });
+        }
+
+        function openCancelModal() {
+            openModal({
+                title: 'Batalkan Dokumen (CANCELLED)',
+                subtitle: 'Pembatalan draf pernyataan dana',
+                body: 'Apakah Anda yakin ingin membatalkan dokumen ini?',
+                showInput: true,
+                confirmText: 'Ya, Batalkan',
+                confirmClass: 'bg-slate-800 hover:bg-slate-900 text-white',
+                onConfirm: (reason) => {
+                    const doc = documents.find(d => d.id === activeDocId);
+                    if (!doc) return;
+                    doc.status = 'CANCELLED';
+                    doc.terminationReason = reason || 'Dibatalkan oleh pengguna.';
+                    doc.history.unshift({
+                        timestamp: new Date().toISOString(),
+                        action: 'Dokumen Dibatalkan (CANCELLED)',
+                        detail: doc.terminationReason
+                    });
+                    saveDocuments();
+                    closeModal();
+                    showToast('Dokumen berhasil dibatalkan.');
+                    renderWorkspace(doc);
+                }
+            });
+        }
+
+        function resetDemoSystem() {
+            openModal({
+                title: 'Reset Data Demonstrasi',
+                subtitle: 'Seluruh perubahan lokal akan dikembalikan ke awal',
+                body: 'Tindakan ini akan menghapus dokumen yang baru dibuat dan memulihkan dokumen demonstrasi awal (Bank Arta Graha Internasional — Rp20.000.000). Lanjutkan?',
+                confirmText: 'Reset Sekarang',
+                confirmClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+                onConfirm: () => {
+                    documents = getInitialDemoDocuments();
+                    saveDocuments();
+                    closeModal();
+                    showToast('Sistem berhasil di-reset ke data demonstrasi awal.');
+                    navigateTo('dashboard');
+                }
+            });
+        }
+
+        // =========================================================================
+        // 9. BOOTSTRAP APPLICATION
+        // =========================================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadDocuments();
+            navigateTo('dashboard');
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
